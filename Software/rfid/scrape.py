@@ -12,7 +12,7 @@ lat_pattern = rf'lat="({num})"'
 lon_pattern = rf'lon="({num})"'
 el_pattern = rf'<ele>\s*({num})\s*</ele>'
 
-with open("larger.gpx", "r") as file:
+with open("Software\\rfid\\gpxfile_original.gpx", "r") as file:
     lat = []
     long = []
     el = []
@@ -29,11 +29,11 @@ with open("larger.gpx", "r") as file:
         if(el_match):
             el.append(el_match.group(1))
 
-with open("out.txt", "w") as output:
+with open("Software\\rfid\\gpx_file_stripped.txt", "w") as output:
     for i in range(len(lat)):
         #Doesn't include elevation, unnecessary?
         print(f"{lat[i]},{long[i]}", file=output)
 
 
-with zipfile.ZipFile("compressed.txt", "w", zipfile.ZIP_DEFLATED) as zipf:
-    zipf.write("out.txt")
+with zipfile.ZipFile("Software\\rfid\\gpx_file_compressed.txt", "w", zipfile.ZIP_DEFLATED) as zipf:
+    zipf.write("Software\\rfid\\gpx_file_stripped.txt")
