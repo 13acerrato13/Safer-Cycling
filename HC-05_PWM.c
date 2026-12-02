@@ -7,6 +7,7 @@
 #include "pico/stdlib.h"
 #include "hardware/uart.h"
 #include "hardware/pwm.h"
+#include "HC05PWM.h"
 
 
 void init_HC_05(){
@@ -14,7 +15,7 @@ void init_HC_05(){
     gpio_init(5);
     gpio_set_function(4, GPIO_FUNC_UART);
     gpio_set_function(5, GPIO_FUNC_UART);
-    uart_init(uart0,115200);
+    uart_init(uart1,115200);
     uart_set_fifo_enabled(uart1,1);
 }
 
@@ -70,17 +71,19 @@ void write_HC_05(char* output){
     if(output == NULL){
         return;
     }
-    uart_puts(uart0,output);
-    uart_putc_raw(uart0, '\n');
+    uart_puts(uart1,output);
+    uart_putc_raw(uart1, '\n');
 }
 
 void read_three_user(char out[4]){
     int count = 0;
     while (count<3){
-        int c = getchar_timeout_us(100000);
-        out[count] = (char)c;
-        printf("%c",out[count]);
-        count++;
+        int c = getchar();
+        if((c!='\r')&&(c!='\n')){
+            out[count] = (char) c;
+            putchar(c);
+            count++;
+        }
     }
     out[3] = '\0';
     printf("\r\n");
