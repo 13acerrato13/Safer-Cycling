@@ -1,22 +1,21 @@
 
 #include <stdio.h>
+#include <stdbool.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "pico/stdlib.h"
 #include "hardware/uart.h"
+#include "hardware/pwm.h"
 
-#define location_length
 
 void init_HC_05(){
-    gpio_init(0);
-    gpio_init(1);
-    gpio_set_function(0, GPIO_FUNC_UART);
-    gpio_set_function(1, GPIO_FUNC_UART);
+    gpio_init(4);
+    gpio_init(5);
+    gpio_set_function(4, GPIO_FUNC_UART);
+    gpio_set_function(5, GPIO_FUNC_UART);
     uart_init(uart0,115200);
-    uart_set_format(uart0,8,1,false);
-    uart_set_fifo_enabled(uart0,1);
-    printf("Uart for HC-05 Started");
+    uart_set_fifo_enabled(uart1,1);
 }
 
 void init_pwm_static(uint32_t period, uint32_t duty_cycle,int pin) {
@@ -34,63 +33,56 @@ void init_pwm_static(uint32_t period, uint32_t duty_cycle,int pin) {
 
 }
 
-void change_pwm(int current_loc, int next_loc, int pin){
+void change_pwm(int new_duty, int pin){
     uint slice = pwm_gpio_to_slice_num(pin);
     uint channel = pwm_gpio_to_channel(pin);
-    int period = 100;
-
-    int new_duty = ((period * (1- abs((current_loc - next_loc)/next_loc))));
     pwm_set_chan_level(slice, channel, new_duty);
 
 }
 
 int read_HC_05(char* msg,int length){
     char buff[length];
-    int temp;
+    int temp = 0;
 
     while(uart_is_readable(uart0)){
         char c = uart_getc(uart0);
 
-        if(c == '/n'){
+        if(c == '\n'){
+            buff[temp] = '\0';
             strncpy(msg,buff,length-1);
-            return 0;
-        }
-        if(temp<length-1){
-            buff[temp] = c;
-            temp++;
-        }else{
+            msg[length - 1] = '\0';
+            temp = 0;
             return 1;
         }
+        if(c != '\r'){
+            if(temp<length-1){
+                buff[temp++] = c;
+            }else{
+                temp = 0;
+                return 0;
+            }
+        }
     }
-    return 1;
+    return 0;
 }
 
-void write_HC_05(char* duty){
-    uart_puts(uart0,duty);
+void write_HC_05(char* output){
+    if(output == NULL){
+        return;
+    }
+    uart_puts(uart0,output);
     uart_putc_raw(uart0, '\n');
 }
 
-int recieve_main(){
-    init_HC_05();
-
-    char* location;
-    int length;
-
-    for(;;){
-        if(read_HC_05(&location,length)){
-            printf("Got: %s\n",location);
-        }
-        sleep_ms(1);
+void read_three_user(char out[4]){
+    int count = 0;
+    while (count<3){
+        int c = getchar_timeout_us(100000);
+        out[count] = (char)c;
+        printf("%c",out[count]);
+        count++;
     }
+    out[3] = '\0';
+    printf("\r\n");
 }
 
-int sender_main(){
-    init_HC_05();
-
-    char* msg;
-    for(;;){
-        write_HC_05(msg);
-        printf("Sent: %s\n",msg);
-        sleep_ms(1);
-    }
-}
