@@ -1,11 +1,3 @@
-<<<<<<< HEAD
-<<<<<<< HEAD
-/*
-=======
->>>>>>> 66f13d0127936b9f74b3768176a526c56bc7a095
-=======
-
->>>>>>> e55ccf879299e98b4df17525c6da0783d2fee593
 #include <stdio.h>
 #include <stdbool.h>
 #include <math.h>
@@ -16,8 +8,8 @@
 #include "hardware/pwm.h"
 #include "HC05PWM.h"
 
-#define RX = 5;
-#define TX = 4;
+#define RX 5;
+#define TX 4;
 #define UART_INST = UART_INSTANCE(TX);
 uint32_t period = 100;
 
@@ -101,16 +93,11 @@ void read_three_user(char out[4]){
     }
     out[3] = '\0';
     printf("\r\n");
-<<<<<<< HEAD
-<<<<<<< HEAD
+
 }
 
-*/
-=======
-}
->>>>>>> 66f13d0127936b9f74b3768176a526c56bc7a095
-=======
-}
+
+
 
 int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_map, float long_map, float lat_gnss, float long_gnss){
 
@@ -122,7 +109,7 @@ int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_ma
     float lat_calc = lat_map - lat_gnss;
     
     //first if are you heading more NS or EW
-    if(long_calc=>lat_calc){
+    if(long_calc>=lat_calc){
         //more EW
         if(long_calc>0){
             //most east
@@ -169,4 +156,4 @@ int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_ma
 
     return -1;
 }
->>>>>>> e55ccf879299e98b4df17525c6da0783d2fee593
+

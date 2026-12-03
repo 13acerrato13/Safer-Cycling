@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "gnss.c"
+#include "HC-05_PWM.c"
 
 
 #define I2C0_SDA 16
@@ -14,6 +16,8 @@
 #define TURN_RIGHT 1
 #define TURN_BACKWARD 2
 #define CONTINUE_FORWARD 3
+
+#define TURN_ERROR_MARGIN 0.00002 //A little more than 7 feet
 
 
 uint8_t tag_data[4200];
@@ -127,28 +131,7 @@ float dist = sqrt((long_squared+lat_squared));
 return dist;
 }
 
-int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_map, float long_map, float lat_gnss, float long_gnss){
-float long_calc_nxt = long_map_nxt - long_map;
-float lat_calc_nxt = lat_map_nxt - lat_map;
 
-float long_calc = long_map - long_gnss;
-float lat_calc = lat_map - lat_gnss;
-
-
-//++
-
-
-//+-
-
-//-+
-
-//--
-
-return -1;
-}
-
-void convert_to_array(uint8_t* map){
-  //while();
 void convert_to_array(uint8_t* gps_file){
   int curr_count = 0;
   int lat_or_long = 0;
@@ -173,34 +156,75 @@ void convert_to_array(uint8_t* gps_file){
 
 
 int main(){
+
+/*
+**************************************************
+THE BOARD WITH THE GNSS AND RFID IS THE LEFT WRIST
+**************************************************
+*/
+
 //float dist_to_turn = 0;
 
 stdio_init_all();
 sleep_ms(3000);
 i2c_start();
 init_tracking_button();
+init_gnss();
+init_HC_05();
+//init_pwm_static();
 
+int total_turns = 0;
+float gn_lat = 0;
+float gn_long = 0;
+float turn_distance = 1;
+int turn_direction = 0;
 
+//Poll rfid for data, wait until start button has been pressed
 while(!start_tracking()){
-sleep_ms(100); //Poll every 100 milliseconds (change to interrupt?)
+sleep_ms(100);
 get_data();
 }
-gpio_put(22, 1);
-/*
-     while(!destination_met()){
-       dist_to_turn = distance_to_turn(long_map, lat_map, long_gnss, lat_gnss);
-     }
-       */
-printf("Out");
-      printf("%d", text_len);
-printf("\n%.*s\n", text_len, GPX);
 
 
-      convert_to_array(GPX);
-      
-      for(int i = 0; i<4; i++){
-        for(int j = 0; j<2; j++){
-          printf("\nMap step = %d lat/long = %d is: %f\n", i, j, map[i][j]);
-        }
+  gpio_put(22, 1);
+  printf("Start Travelling");
+  convert_to_array(GPX);
+    
+  /*
+  While 4 turns have not been made
+  */
+  while(total_turns < 4){
+
+    //Get GPS data
+    if (gnss_update()) {
+            gn_lat = gnss_lat();
+            gn_long = gnss_lon();
+            //printf("%.6f,%.6f\n", gn_lat, gn_long);
+    }
+
+    //Find distance to next turn
+    turn_distance = distance_to_turn(map[total_turns][0], map[total_turns][1], gn_lat, gn_long);
+
+    //Check if we are close enough to turn to move to next
+    if(turn_distance < TURN_ERROR_MARGIN){
+      printf("Turn!");
+      total_turns++;
+    }
+
+    //If we aren't, continue sending data to other wristband
+    else{
+      printf("Turn is %f feet away", turn_distance);
+
+      //If only destination remains, vibrate both wrists until reach
+      if(total_turns == 2){
+
       }
+
+      //Otherwise, figure out which direction to turn and send instructions
+      else{
+        turn_direction = calculate_turn_direction(map[total_turns+1][0], map[total_turns+1][1], map[total_turns][0], map[total_turns][1], gn_lat, gn_long);
+      
+      }
+    }
+  }
 }
