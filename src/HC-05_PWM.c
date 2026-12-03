@@ -1,4 +1,4 @@
-
+/*
 #include <stdio.h>
 #include <stdbool.h>
 #include <math.h>
@@ -92,3 +92,4 @@ void read_three_user(char out[4]){
     printf("\r\n");
 }
 
+*/

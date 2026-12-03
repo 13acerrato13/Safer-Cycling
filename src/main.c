@@ -147,8 +147,26 @@ int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_ma
     return -1;
 }
 
-void convert_to_array(uint8_t* map){
-  //while();
+void convert_to_array(uint8_t* gps_file){
+  int curr_count = 0;
+  int lat_or_long = 0;
+  int step = 0;
+  char* endptr;
+  while(step<4){
+  map[step][lat_or_long] = strtof(gps_file+curr_count, &endptr);
+
+  while((char)(gps_file[curr_count]) != ','){
+    curr_count++;
+  }
+  curr_count+=2;
+  if(lat_or_long == 1){
+    lat_or_long = 0;
+    step++;
+  } else {
+    lat_or_long=1;
+  }
+  }
+
 }
 
 
@@ -172,6 +190,14 @@ int main(){
       }
         */
       printf("Out");
-      printf("%d", text_len);
       printf("\n%.*s\n", text_len, GPX);
+
+
+      convert_to_array(GPX);
+      
+      for(int i = 0; i<4; i++){
+        for(int j = 0; j<2; j++){
+          printf("\nMap step = %d lat/long = %d is: %f\n", i, j, map[i][j]);
+        }
+      }
 }

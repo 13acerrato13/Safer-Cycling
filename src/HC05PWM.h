@@ -1,3 +1,4 @@
+/*
 #ifndef HC05PWM
 #define HC05PWM
 
@@ -9,3 +10,5 @@ int read_HC_05(char* msg,int length);
 void write_HC_05(char* output);
 void read_three_user(char out[4]);
 #endif
+
+*/
