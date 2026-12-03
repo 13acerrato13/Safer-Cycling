@@ -30,7 +30,7 @@ void raw_dump(int ms) {
     printf("\n%d bytes received\n", count);
 }
 #endif
-
+/*
 int main() {
     stdio_init_all();
 
@@ -82,3 +82,4 @@ int main() {
     }
 #endif
 }
+*/
