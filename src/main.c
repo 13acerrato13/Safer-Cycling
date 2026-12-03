@@ -1,159 +1,154 @@
-
 #include <stdio.h>
-#include <stdbool.h>
-#include <math.h>
+#include "pico/stdlib.h"
+#include "hardware/i2c.h"
 #include <stdlib.h>
 #include <string.h>
-#include "pico/stdlib.h"
-#include "hardware/uart.h"
-#include "hardware/pwm.h"
-#include "HC05PWM.h"
-
-#define RX = 5;
-#define TX = 4;
-#define UART_INST = UART_INSTANCE(TX);
-uint32_t period = 100;
+#include <math.h>
 
 
-void init_HC_05(){
-    gpio_init(RX);
-    gpio_init(TX);
-    gpio_set_function(RX, GPIO_FUNC_UART);
-    gpio_set_function(TX, GPIO_FUNC_UART);
-    uart_init(UART_INST,115200);
-    uart_set_fifo_enabled(UART_INST,1);
+#define I2C0_SDA 16
+#define I2C0_SCL 17
+#define ADDR 0x53
+
+#define TURN_LEFT 0
+#define TURN_RIGHT 1
+#define TURN_BACKWARD 2
+#define CONTINUE_FORWARD 3
+
+
+uint8_t tag_data[4200];
+unsigned long last_hash = 0;
+
+uint8_t *GPX;
+int text_len = 0;
+
+float map[4][2];
+
+/*
+i2c_start initializes i2c on Microcontroller
+*/
+void i2c_start(){
+//Initialize i2c, initialize pins, enable pull up
+i2c_init(i2c0, 400000);
+gpio_set_function(I2C0_SDA, GPIO_FUNC_I2C);
+gpio_set_function(I2C0_SCL, GPIO_FUNC_I2C);
+gpio_pull_up(I2C0_SDA);
+gpio_pull_up(I2C0_SCL);
 }
 
-void init_pwm_static(int pin) {
-    // fill in
-    gpio_set_dir(pin, GPIO_OUT);
-    gpio_set_function(pin, GPIO_FUNC_PWM);
+/*
+read_tag takes address to read, length of data to be read as inputs and returns 1 or -1 if read works
 
-    uint slice = pwm_gpio_to_slice_num(pin);
-    uint channel = pwm_gpio_to_channel(pin);
-
-    pwm_set_clkdiv(slice,150);
-    pwm_set_wrap(slice, period - 1);
-    pwm_set_enabled(slice, true);
-
+Purpose of this funciton is to first write to address that we want to read from, then read from that same address.
+This gives us raw data from the NFC
+*/
+int read_tag(int address, int length){
+//Write to addr to make sure not busy/decide where to get data from, then read
+uint8_t addr_bytes[2] = {address >> 8, address & 255}; //Address lsb
+if(!i2c_write_timeout_us(i2c0, ADDR, addr_bytes, 2, true, 20000)){
+return -1;
+}
+return i2c_read_timeout_us(i2c0, ADDR, tag_data, length, false, 20000+length*200) >= 0;
 }
 
-void change_pwm(float distance, int pin){
-    uint slice = pwm_gpio_to_slice_num(pin);
-    uint channel = pwm_gpio_to_channel(pin);
-
-    if(distance<(275*10^-6)){
-        uint16_t new_duty = period(0.5 + 0.5(1 - (distance/(275*10^-6)));
-        pwm_set_chan_level(slice, channel, new_duty);
-    }
+/*
+Get data utilizes read_tag to get header data and payload data from the nfc. It then parses the data
+and changes the global variable GPX to the actual data we want from the NFC, alongside text_len to the
+length of the gpx file in bytes.
+*/
+void get_data(){
+if(!read_tag(8, 16)) return; //read_tag(8,16) reads 16 bytes from header skipping first 8 bytes
+int header_len = 2; //default header length
+int msg_len = tag_data[1]; //tag_data[1] holds message length
+if(msg_len == 255){ //if tag_data[1] = 0xFF, length will be in next two bytes
+msg_len = (tag_data[2] << 8) | tag_data[3];
+header_len = 4;
 }
 
-int read_HC_05(char* msg,int length){
-    char buff[length];
-    int temp = 0;
+if(!read_tag(8, header_len + msg_len)) return; //skip CC, read header+message (header + NDEF + payload)
 
-    while(uart_is_readable(uart0)){
-        char c = uart_getc(uart0);
 
-        if(c == '\n'){
-            buff[temp] = '\0';
-            strncpy(msg,buff,length-1);
-            msg[length - 1] = '\0';
-            temp = 0;
-            return 1;
-        }
-        if(c != '\r'){
-            if(temp<length-1){
-                buff[temp++] = c;
-            }else{
-                temp = 0;
-                return 0;
-            }
-        }
-    }
-    return 0;
+//add up all tag values and if the same as last time don't need to print/save
+//save space instead of storing extra copy of prev_tag_data
+unsigned long hash = 0;
+for(int i = 0; i < header_len + msg_len; i++) hash += tag_data[i];
+if(hash == last_hash) return;
+last_hash = hash;
+
+
+uint8_t *record = tag_data + header_len; //skip header
+int short_record = record[0] & 0x10; //Short record is 1 if payload is 255 bytes or less
+int type_len = record[1]; //Length of 'payload type' in bytes
+int payload_len;
+uint8_t *payload;
+
+//payload length is going to be one or 4 bytes
+if(short_record){
+payload_len = record[2];
+payload = record + 3 + type_len;
+} else {
+payload_len = (record[2] << 24) | (record[3] << 16) | (record[4] << 8) | record[5];
+payload = record + 6 + type_len;
 }
 
-void write_HC_05(char* output){
-    if(output == NULL){
-        return;
-    }
-    uart_puts(uart1,output);
-    uart_putc_raw(uart1, '\n');
+//skip status byte and a language code
+int text_offset = 3;
+
+text_len = payload_len - text_offset;
+printf("\n%.*s\n", text_len, (char *)payload + text_offset);
+
+GPX = payload+text_offset;
 }
 
-void read_three_user(char out[4]){
-    int count = 0;
-    while (count<3){
-        int c = getchar();
-        if((c!='\r')&&(c!='\n')){
-            out[count] = (char) c;
-            putchar(c);
-            count++;
-        }
-    }
-    out[3] = '\0';
-    printf("\r\n");
+/*
+   Init button 26 for gpio input
+   */
+void init_tracking_button(){
+gpio_init(26);
+gpio_set_dir(26, false);
+gpio_init(22);
+gpio_set_dir(22, true);
+}
+/*
+   Checks gpio 26 state
+   */
+int start_tracking(){
+return gpio_get(26);
+}
+
+float distance_to_turn(float lat_map, float long_map, float lat_gnss, float long_gnss){
+float long_diff = long_map - long_gnss;
+float lat_diff = lat_map - lat_gnss;
+float long_squared = pow((double)long_diff, 2);
+float lat_squared = pow((double)lat_diff, 2);
+
+float dist = sqrt((long_squared+lat_squared));
+
+return dist;
 }
 
 int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_map, float long_map, float lat_gnss, float long_gnss){
+float long_calc_nxt = long_map_nxt - long_map;
+float lat_calc_nxt = lat_map_nxt - lat_map;
 
-    //first find out which direction your going into next turn
-    float long_calc_nxt = long_map_nxt - long_map;
-    float lat_calc_nxt = lat_map_nxt - lat_map;
+float long_calc = long_map - long_gnss;
+float lat_calc = lat_map - lat_gnss;
 
-    float long_calc = long_map - long_gnss;
-    float lat_calc = lat_map - lat_gnss;
-    
-    //first if are you heading more NS or EW
-    if(long_calc=>lat_calc){
-        //more EW
-        if(long_calc>0){
-            //most east
-            if(lat_calc_nxt>0){
-                //north is left
-                return 0;
-            }else{
-                //south is right
-                return 1;
-            }
-        }else{
-            //most west
-            if(lat_calc_nxt>0){
-                //north is right
-                return 1;
-            }else{
-                //south is left
-                return 0;
-            }
-        }
-    }else(long_calc<lat_calc){
-        //more NS
-        if(lat_calc>0){
-            //more north
-            if(long_calc_nxt>0){
-                //east is right
-                return 1;
-            }else{
-                //west is left
-                return 0;
-            }
-        }else{
-            //more south
-            if(long_calc_nxt>0){
-                //east is left
-                return 0;
-            }else{
-                //west is right
-                return 1;
-            }
-        }
-    }
-    
 
-    return -1;
+//++
+
+
+//+-
+
+//-+
+
+//--
+
+return -1;
 }
 
+void convert_to_array(uint8_t* map){
+  //while();
 void convert_to_array(uint8_t* gps_file){
   int curr_count = 0;
   int lat_or_long = 0;
@@ -178,26 +173,27 @@ void convert_to_array(uint8_t* gps_file){
 
 
 int main(){
-    //float dist_to_turn = 0;
-  
-    stdio_init_all();
-    sleep_ms(3000);
-    i2c_start();
-    init_tracking_button();
+//float dist_to_turn = 0;
+
+stdio_init_all();
+sleep_ms(3000);
+i2c_start();
+init_tracking_button();
 
 
-      while(!start_tracking()){
-        sleep_ms(100); //Poll every 100 milliseconds (change to interrupt?)
-        get_data();
-      }
-      gpio_put(22, 1);
-      /*
-      while(!destination_met()){
-        dist_to_turn = distance_to_turn(long_map, lat_map, long_gnss, lat_gnss);
-      }
-        */
-      printf("Out");
-      printf("\n%.*s\n", text_len, GPX);
+while(!start_tracking()){
+sleep_ms(100); //Poll every 100 milliseconds (change to interrupt?)
+get_data();
+}
+gpio_put(22, 1);
+/*
+     while(!destination_met()){
+       dist_to_turn = distance_to_turn(long_map, lat_map, long_gnss, lat_gnss);
+     }
+       */
+printf("Out");
+      printf("%d", text_len);
+printf("\n%.*s\n", text_len, GPX);
 
 
       convert_to_array(GPX);
