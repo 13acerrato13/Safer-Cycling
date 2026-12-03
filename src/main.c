@@ -173,12 +173,12 @@ void check_bluetooth(void) {
 }
 
 void init_HC_05(){
-    gpio_init(0);
-    gpio_init(1);
-    gpio_set_function(1, GPIO_FUNC_UART);
-    gpio_set_function(0, GPIO_FUNC_UART);
-    uart_init(uart0,115200);
-    uart_set_fifo_enabled(uart0,1);
+    gpio_init(4);
+    gpio_init(5);
+    gpio_set_function(5, GPIO_FUNC_UART);
+    gpio_set_function(4, GPIO_FUNC_UART);
+    uart_init(uart1,115200);
+    uart_set_fifo_enabled(uart1,1);
 }
 
 void init_pwm_static(int pin) {
@@ -219,8 +219,8 @@ int read_HC_05(char* msg,int length){
     char buff[length];
     int temp = 0;
 
-    while(uart_is_readable(uart0)){
-        char c = uart_getc(uart0);
+    while(uart_is_readable(uart1)){
+        char c = uart_getc(uart1);
 
         if(c == '\n'){
             buff[temp] = '\0';
@@ -245,8 +245,8 @@ void write_HC_05(char* output){
     if(output == NULL){
         return;
     }
-    uart_puts(uart0,output);
-    uart_putc_raw(uart0, '\n');
+    uart_puts(uart1,output);
+    uart_putc_raw(uart1, '\n');
 }
 
 void read_three_user(char out[4]){
@@ -671,7 +671,7 @@ write_HC_05(test);
         turn_direction = calculate_turn_direction(map[total_turns+1][0], map[total_turns+1][1], map[total_turns][0], map[total_turns][1], gn_lat, gn_long);
         //Right = Send signal to right band
         if(turn_direction == TURN_RIGHT){
-          printf("\nTurn right\n");
+          printf("Turn right\n");
           //Write distance to right motor
           char write = (char)turn_distance;
           write_HC_05(write);
@@ -682,7 +682,7 @@ write_HC_05(test);
         //Otherwise turn is left. Ignore edge cases for now (coming straight on, needing to turn around, angle, etc.)
         else{
           //Clear right motor distance
-          printf("\nTurn left\n");
+          printf("Turn left\n");
           char write = '0';
           write_HC_05(write);
 
