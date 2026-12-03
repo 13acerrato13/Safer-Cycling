@@ -1,3 +1,4 @@
+/*
 #include <stdio.h>
 #include <stdbool.h>
 #include <math.h>
@@ -163,3 +164,4 @@ int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_ma
     return -1;
 }
 
+*/

@@ -1,3 +1,4 @@
+/*
 #include "pico/stdlib.h"
 #include "hardware/uart.h"
 #include "hardware/irq.h"
@@ -270,3 +271,4 @@ bool gnss_update(void) {
 
 float gnss_lat(void) { return last_lat; }
 float gnss_lon(void) { return last_lon; }
+*/
