@@ -10,12 +10,7 @@
 #define GNSS_TEST 1
 
 // check for a bluetooth message, doesn't wait
-void check_bluetooth(void) {
-    char word[32];
-    if (read_HC_05(word, sizeof(word))) {
-        printf("Recieved: %s\n", word);
-    }
-}
+
 
 int main() {
     stdio_init_all();

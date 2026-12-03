@@ -8,11 +8,17 @@
 #include "hardware/pwm.h"
 #include "HC05PWM.h"
 
-#define RX 5;
-#define TX 4;
-#define UART_INST = UART_INSTANCE(TX);
+#define RX 5
+#define TX 4
+#define UART_INST UART_INSTANCE(TX)
 uint32_t period = 100;
 
+void check_bluetooth(void) {
+    char word[32];
+    if (read_HC_05(word, sizeof(word))) {
+        printf("Recieved: %s\n", word);
+    }
+}
 
 void init_HC_05(){
     gpio_init(RX);
@@ -42,7 +48,7 @@ void change_pwm(float distance, int pin){
     uint channel = pwm_gpio_to_channel(pin);
 
     if(distance<(275*10^-6)){
-        uint16_t new_duty = period(0.5 + 0.5(1 - (distance/(275*10^-6)));
+        uint16_t new_duty = period*(0.5 + 0.5*(1 - (distance/(275*10^-6))));
         pwm_set_chan_level(slice, channel, new_duty);
     }
 }
@@ -130,7 +136,7 @@ int calculate_turn_direction(float lat_map_nxt, float long_map_nxt, float lat_ma
                 return 0;
             }
         }
-    }else(long_calc<lat_calc){
+    }else{
         //more NS
         if(lat_calc>0){
             //more north

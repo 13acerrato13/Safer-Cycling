@@ -19,6 +19,8 @@
 
 #define TURN_ERROR_MARGIN 0.00002 //A little more than 7 feet
 
+#define PWM_PIN 47
+
 
 uint8_t tag_data[4200];
 unsigned long last_hash = 0;
@@ -171,7 +173,7 @@ i2c_start();
 init_tracking_button();
 init_gnss();
 init_HC_05();
-//init_pwm_static();
+init_pwm_static(PWM_PIN);
 
 int total_turns = 0;
 float gn_lat = 0;
@@ -213,17 +215,39 @@ get_data();
 
     //If we aren't, continue sending data to other wristband
     else{
-      printf("Turn is %f feet away", turn_distance);
+      printf("Turn is %f feet away", turn_distance*365228);
 
       //If only destination remains, vibrate both wrists until reach
       if(total_turns == 2){
+        //Write distance to other wristband
+        char* write = (char)turn_distance;
+        write_HC_05(write);
 
+        change_pwm(turn_distance, PWM_PIN);
       }
 
       //Otherwise, figure out which direction to turn and send instructions
       else{
         turn_direction = calculate_turn_direction(map[total_turns+1][0], map[total_turns+1][1], map[total_turns][0], map[total_turns][1], gn_lat, gn_long);
-      
+        
+        //Right = Send signal to right band
+        if(turn_direction == TURN_RIGHT){
+          //Write distance to right motor
+          char* write = (char)turn_distance;
+          write_HC_05(write);
+
+          //Clear left motor distance
+          change_pwm(0, PWM_PIN);
+        }
+        //Otherwise turn is left. Ignore edge cases for now (coming straight on, needing to turn around, angle, etc.)
+        else{
+          //Clear right motor distance
+          char* write = 0;
+          write_HC_05(write);
+
+          //Write distance to right motor
+          change_pwm(turn_distance, PWM_PIN);
+        }
       }
     }
   }
