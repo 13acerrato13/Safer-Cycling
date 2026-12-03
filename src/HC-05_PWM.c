@@ -1,4 +1,7 @@
+<<<<<<< HEAD
 /*
+=======
+>>>>>>> 66f13d0127936b9f74b3768176a526c56bc7a095
 #include <stdio.h>
 #include <stdbool.h>
 #include <math.h>
@@ -7,22 +10,21 @@
 #include "pico/stdlib.h"
 #include "hardware/uart.h"
 #include "hardware/pwm.h"
-#include "HC05PWM.h"
+#include "HC-05_PWM.h"
 
 uint32_t period = 100;
 
 void init_HC_05(){
-    gpio_init(4);
-    gpio_init(5);
-    gpio_set_function(4, GPIO_FUNC_UART);
-    gpio_set_function(5, GPIO_FUNC_UART);
-    uart_init(uart1,115200);
-    uart_set_fifo_enabled(uart1,1);
+    gpio_init(0);
+    gpio_init(1);
+    gpio_set_function(0, GPIO_FUNC_UART);
+    gpio_set_function(1, GPIO_FUNC_UART);
+    uart_init(uart0,115200);
+    uart_set_fifo_enabled(uart0,1);     // keep the 32 byte FIFO on so bytes wait while the loop is busy
 }
 
 void init_pwm_static(int pin) {
     // fill in
-    gpio_set_dir(pin, GPIO_OUT);
     gpio_set_function(pin, GPIO_FUNC_PWM);
 
     uint slice = pwm_gpio_to_slice_num(pin);
@@ -44,9 +46,11 @@ void change_pwm(float distance, int pin){
     }
 }
 
+// buff and temp are static so a message that comes in over
+// several calls gets put back together instead of thrown away
 int read_HC_05(char* msg,int length){
-    char buff[length];
-    int temp = 0;
+    static char buff[32];
+    static int temp = 0;
 
     while(uart_is_readable(uart0)){
         char c = uart_getc(uart0);
@@ -59,11 +63,10 @@ int read_HC_05(char* msg,int length){
             return 1;
         }
         if(c != '\r'){
-            if(temp<length-1){
+            if(temp < (int)sizeof(buff) - 1){
                 buff[temp++] = c;
             }else{
-                temp = 0;
-                return 0;
+                temp = 0;       // too long, start over
             }
         }
     }
@@ -74,22 +77,27 @@ void write_HC_05(char* output){
     if(output == NULL){
         return;
     }
-    uart_puts(uart1,output);
-    uart_putc_raw(uart1, '\n');
+    uart_puts(uart0,output);
+    uart_putc_raw(uart0, '\n');
 }
 
 void read_three_user(char out[4]){
     int count = 0;
     while (count<3){
-        int c = getchar();
-        if((c!='\r')&&(c!='\n')){
-            out[count] = (char) c;
-            putchar(c);
-            count++;
+        int c = getchar_timeout_us(100000);
+        if(c == PICO_ERROR_TIMEOUT){    // nothing typed yet, keep waiting
+            continue;
         }
+        out[count] = (char)c;
+        printf("%c",out[count]);
+        count++;
     }
     out[3] = '\0';
     printf("\r\n");
+<<<<<<< HEAD
 }
 
 */
+=======
+}
+>>>>>>> 66f13d0127936b9f74b3768176a526c56bc7a095
