@@ -8,6 +8,7 @@
 #include "hardware/pwm.h"
 #include "HC-05_PWM.h"
 
+uint32_t period = 100;
 
 void init_HC_05(){
     gpio_init(0);
@@ -18,7 +19,7 @@ void init_HC_05(){
     uart_set_fifo_enabled(uart0,1);     // keep the 32 byte FIFO on so bytes wait while the loop is busy
 }
 
-void init_pwm_static(uint32_t period, uint32_t duty_cycle,int pin) {
+void init_pwm_static(int pin) {
     // fill in
     gpio_set_function(pin, GPIO_FUNC_PWM);
 
@@ -27,16 +28,18 @@ void init_pwm_static(uint32_t period, uint32_t duty_cycle,int pin) {
 
     pwm_set_clkdiv(slice,150);
     pwm_set_wrap(slice, period - 1);
-    pwm_set_chan_level(slice, channel, duty_cycle);
     pwm_set_enabled(slice, true);
 
 }
 
-void change_pwm(int new_duty, int pin){
+void change_pwm(float distance, int pin){
     uint slice = pwm_gpio_to_slice_num(pin);
     uint channel = pwm_gpio_to_channel(pin);
-    pwm_set_chan_level(slice, channel, new_duty);
 
+    if(distance<(275*10^-6)){
+        uint16_t new_duty = period(0.5 + 0.5(1 - (distance/(275*10^-6)));
+        pwm_set_chan_level(slice, channel, new_duty);
+    }
 }
 
 // buff and temp are static so a message that comes in over
